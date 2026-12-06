@@ -1,0 +1,245 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111318">
+<title>School Widget</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:20px;
+  background:#111318;color:#f5f5f7;
+  font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+}
+header{margin:10px 0 25px}
+header h1{font-size:28px;margin:0}
+header p{color:#9298a5;margin-top:7px}
+.card{
+  background:#1c2029;border:1px solid #303541;
+  border-radius:20px;padding:20px;margin-bottom:18px;
+}
+.muted{color:#9ba2b0}
+.small{font-size:13px;color:#9298a5}
+.next-name{font-size:27px;font-weight:700;margin:12px 0}
+.times{display:flex;justify-content:space-between;margin-top:20px}
+.time{font-size:23px;font-weight:700;margin-top:5px}
+.days{display:flex;gap:8px;overflow-x:auto;margin-bottom:18px}
+.day{
+  flex:0 0 auto;border:1px solid #363c49;
+  background:#20242d;color:white;border-radius:12px;
+  padding:12px 15px;font-size:14px;
+}
+.day.active{background:#527df2;border-color:#527df2}
+.lesson{
+  display:flex;align-items:center;gap:12px;
+  padding:13px 0;border-bottom:1px solid #343946;
+}
+.lesson:last-child{border:0}
+.lesson input{
+  min-width:0;flex:1;background:#292e39;
+  color:white;border:1px solid #414857;
+  border-radius:10px;padding:12px;font-size:15px;
+}
+.number{color:#9298a5;width:22px}
+.lesson-time{font-size:12px;color:#9298a5;margin-top:5px}
+button.action{
+  width:100%;padding:15px;border:0;border-radius:13px;
+  background:#527df2;color:white;font-size:16px;
+  font-weight:600;margin-top:10px;
+}
+button.secondary{background:#303644}
+#status{color:#9ba2b0;text-align:center;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>School Widget 🎓</h1>
+  <p>Твоё расписание уроков</p>
+</header>
+
+<div class="card">
+  <div class="muted" id="state">Следующий урок</div>
+  <div class="next-name" id="nextName">Загрузка...</div>
+  <div class="muted" id="nextNumber"></div>
+  <div class="times">
+    <div>
+      <div class="small">Начало</div>
+      <div class="time" id="start">--:--</div>
+    </div>
+    <div>
+      <div class="small">Окончание</div>
+      <div class="time" id="end">--:--</div>
+    </div>
+  </div>
+  <p class="muted" id="countdown"></p>
+</div>
+
+<h3>Расписание на неделю</h3>
+<div class="days" id="days"></div>
+
+<div class="card">
+  <h3 id="dayTitle">Понедельник</h3>
+  <p class="small">Введи предметы по порядку</p>
+  <div id="lessons"></div>
+  <button class="action" onclick="save()">Сохранить расписание</button>
+  <button class="action secondary" onclick="resetDay()">Очистить этот день</button>
+</div>
+
+<p id="status">Расписание сохраняется на устройстве</p>
+
+<script>
+const names=[
+  "Понедельник","Вторник","Среда",
+  "Четверг","Пятница","Суббота","Воскресенье"
+];
+
+const normal=[
+  ["08:30","09:10"],["09:15","09:55"],
+  ["10:10","10:50"],["11:05","11:45"],
+  ["12:00","12:40"],["12:45","13:25"],
+  ["13:35","14:15"],["14:25","15:05"]
+];
+
+const monday=[
+  ["08:55","09:35"],["09:40","10:20"],
+  ["10:35","11:15"],["11:30","12:10"],
+  ["12:25","13:05"],["13:10","13:50"],
+  ["14:00","14:40"],["14:50","15:30"]
+];
+
+let selected=0;
+let data=JSON.parse(localStorage.getItem("schoolSchedule")||"{}");
+
+function slots(day){
+  if(day===0)return monday;
+  if(day===4)return normal.slice(0,5);
+  if(day>=5)return [];
+  return normal;
+}
+
+function getSubjects(day){
+  return data[day]||Array(slots(day).length).fill("");
+}
+
+function renderDays(){
+  document.getElementById("days").innerHTML=names.map((n,i)=>
+    `<button class="day ${selected===i?'active':''}" onclick="selectDay(${i})">${n.slice(0,2)}</button>`
+  ).join("");
+}
+
+function selectDay(day){
+  selected=day;
+  render();
+}
+
+function renderLessons(){
+  const times=slots(selected);
+  document.getElementById("dayTitle").textContent=names[selected];
+  document.getElementById("lessons").innerHTML=
+    times.length===0?"<p class='muted'>Выходной 🎉</p>":
+    times.map((t,i)=>`
+      <div class="lesson">
+        <span class="number">${i+1}.</span>
+        <div style="flex:1;min-width:0">
+          <input id="subject${i}" placeholder="Название предмета"
+            value="${escapeHTML(getSubjects(selected)[i]||"")}">
+          <div class="lesson-time">${t[0]} — ${t[1]}</div>
+        </div>
+      </div>
+    `).join("");
+}
+
+function escapeHTML(s){
+  return String(s).replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+function save(){
+  data[selected]=slots(selected).map((_,i)=>
+    document.getElementById("subject"+i)?.value.trim()||""
+  );
+  localStorage.setItem("schoolSchedule",JSON.stringify(data));
+  document.getElementById("status").textContent="✓ Расписание сохранено";
+  update();
+}
+
+function resetDay(){
+  data[selected]=Array(slots(selected).length).fill("");
+  localStorage.setItem("schoolSchedule",JSON.stringify(data));
+  render();
+  document.getElementById("status").textContent="Расписание очищено";
+}
+
+function update(){
+  const now=new Date();
+  const day=now.getDay()===0?6:now.getDay()-1;
+  const times=slots(day);
+  const subjects=getSubjects(day);
+  const current=now.getHours()*60+now.getMinutes();
+
+  let found=-1;
+  let inLesson=false;
+
+  for(let i=0;i<times.length;i++){
+    const [sh,sm]=times[i][0].split(":").map(Number);
+    const [eh,em]=times[i][1].split(":").map(Number);
+    const start=sh*60+sm;
+    const end=eh*60+em;
+
+    if(current<end){
+      found=i;
+      inLesson=current>=start;
+      break;
+    }
+  }
+
+  const state=document.getElementById("state");
+  const name=document.getElementById("nextName");
+  const number=document.getElementById("nextNumber");
+  const start=document.getElementById("start");
+  const end=document.getElementById("end");
+  const countdown=document.getElementById("countdown");
+
+  if(found===-1){
+    state.textContent="Уроки на сегодня закончились";
+    name.textContent="Можно отдыхать 🎉";
+    number.textContent="";
+    start.textContent="--:--";
+    end.textContent="--:--";
+    countdown.textContent="";
+    return;
+  }
+
+  state.textContent=inLesson?"Сейчас идёт урок":"Следующий урок";
+  name.textContent=subjects[found]||"Предмет не указан";
+  number.textContent=(found+1)+"-й урок";
+  start.textContent=times[found][0];
+  end.textContent=times[found][1];
+
+  if(inLesson){
+    countdown.textContent="До конца урока: "+(parseInt(times[found][1].slice(0,2))*60+
+    parseInt(times[found][1].slice(3))-current)+" мин.";
+  }else{
+    countdown.textContent="До начала: "+(
+      parseInt(times[found][0].slice(0,2))*60+
+      parseInt(times[found][0].slice(3))-current
+    )+" мин.";
+  }
+}
+
+function render(){
+  renderDays();
+  renderLessons();
+  update();
+}
+
+render();
+update();
+setInterval(update,30000);
+</script>
+</body>
+</html>
