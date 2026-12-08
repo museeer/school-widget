@@ -1,0 +1,37 @@
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сборка IPA
+        env:
+          BUNDLE_PREFIX: ${{ vars.BUNDLE_PREFIX }}
+        run: |
+          set -euo pipefail
+          if [ -f project.yml ]; then ROOT="."; else
+            unzip -q SchoolWidget.zip -d _src
+            ROOT="$(dirname "$(find _src -name project.yml -print -quit)")"
+          fi
+          bash "$ROOT/scripts/build_unsigned_ipa.sh"
+          mkdir -p out
+          cp "$ROOT/build/ipa/SchoolWidget.ipa" out/SchoolWidget.ipa
+          cp "$ROOT/build/xcodebuild.log" out/xcodebuild.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SchoolWidget
+          path: out/
+      - name: Опубликовать IPA в Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ipa-${{ github.run_number }}" out/SchoolWidget.ipa \
+            --title "SchoolWidget IPA #${{ github.run_number }}" \
+            --notes "IPA без подписи. Подпишите через AltStore или SideStore."
